@@ -22,8 +22,14 @@ and you vanish into the autumn woods a free bird.
   swinging carving knives.
 - **Three stages that get harder** — the farmyard, the barn, then the kitchen,
   with faster spawns, hungrier knives and a farmer who closes in quicker.
+  Each stage throws its own mix at you: fences and corn on the farmyard,
+  swinging knives in the barn, hot ovens and fast knives in the kitchen.
 - **Score, distance, lives** — corn and golden corn for points, near misses
   for bonuses, 3 hearts, a farmer-distance meter, and a best score that sticks.
+  Grab corn in a row without getting hit and every 5th one pays a combo bonus.
+- **Feel that answers at once** — a jump pressed just before landing still
+  fires, near misses flash, shake and whoosh, dashes leave speed lines, and
+  autumn leaves tumble past as you run.
 - **Full game flow** — title screen, pause, caught and escaped end screens
   with run stats and instant restart. Synthesized sound (Web Audio, no files):
   gobbles, alarms, a bass groove and a victory jingle. M to mute.

@@ -80,6 +80,12 @@ export function makeSound() {
       setTimeout(() => tone(880, 0.2, 'square', 0.12), 280);
     },
     hide() { tone(340, 0.2, 'sine', 0.1, 240); },
+    nearMiss() { noise(0.16, 0.12, 3200); tone(990, 0.1, 'sine', 0.08, 1480); },
+    combo() {
+      tone(784, 0.09, 'triangle', 0.13);
+      setTimeout(() => tone(988, 0.09, 'triangle', 0.13), 70);
+      setTimeout(() => tone(1175, 0.14, 'triangle', 0.13), 140);
+    },
     caught() {
       tone(392, 0.22, 'triangle', 0.16);
       setTimeout(() => tone(311, 0.22, 'triangle', 0.16), 220);

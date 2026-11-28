@@ -3,7 +3,7 @@
 // into sounds, and keeps the best score. `?shot=start|play|kitchen|end`
 // stages a deterministic scene for screenshots instead of playing.
 import { SCREEN_CAUGHT, SCREEN_ESCAPED, SCREEN_PAUSE, SCREEN_PLAY, SCREEN_TITLE, STEP, VIEW } from './config.js';
-import { makeWorld, EVENT_CAUGHT, EVENT_CORN, EVENT_DASH, EVENT_ESCAPED, EVENT_GOLDEN, EVENT_HIDDEN, EVENT_HURT, EVENT_JUMP, EVENT_SPOTTED, EVENT_STAGE } from './world.js';
+import { makeWorld, EVENT_CAUGHT, EVENT_COMBO, EVENT_CORN, EVENT_DASH, EVENT_ESCAPED, EVENT_GOLDEN, EVENT_HIDDEN, EVENT_HURT, EVENT_JUMP, EVENT_NEARMISS, EVENT_SPOTTED, EVENT_STAGE } from './world.js';
 import { drawEnd, drawPause, drawTitle, drawWorld } from './render.js';
 import { makeInput } from './input.js';
 import { makeSound } from './audio.js';
@@ -49,6 +49,8 @@ function playEvents(events) {
     else if (event === EVENT_HURT) sound.hurt();
     else if (event === EVENT_SPOTTED) sound.spotted();
     else if (event === EVENT_HIDDEN) sound.hide();
+    else if (event === EVENT_NEARMISS) sound.nearMiss();
+    else if (event === EVENT_COMBO) sound.combo();
     else if (event === EVENT_STAGE) sound.gobble();
     else if (event === EVENT_CAUGHT) { sound.stopMusic(); sound.caught(); }
     else if (event === EVENT_ESCAPED) { sound.stopMusic(); sound.escaped(); }

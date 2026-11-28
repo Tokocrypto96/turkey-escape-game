@@ -45,16 +45,27 @@ export const STAGES = [
   { name: 'THE KITCHEN', from: 800, to: 1300, sky: ['#e8935a', '#b4502e'], ground: '#7c4a2d', grass: '#5d7f3a' },
 ];
 
+// What each stage throws at the turkey. The farmyard is gentle (fences and
+// corn); the barn swings more carving knives between the fences; the
+// kitchen is all hot ovens and fast knives, with less hay to hide in —
+// so each stage plays differently, not just faster.
+export const STAGE_SPAWNS = [
+  { fence: 0.38, oven: 0.12, knife: 0.22, pumpkin: 0.16, hay: 0.26, corn: 0.6, golden: 0.08, knifeSpeed: 0 },
+  { fence: 0.36, oven: 0.18, knife: 0.38, pumpkin: 0.14, hay: 0.22, corn: 0.55, golden: 0.08, knifeSpeed: 0.35 },
+  { fence: 0.26, oven: 0.3, knife: 0.4, pumpkin: 0.14, hay: 0.16, corn: 0.5, golden: 0.1, knifeSpeed: 0.7 },
+];
+
 export const SPAWN = {
   gapMin: 210,
   gapMax: 430,
-  fenceChance: 0.34,
-  ovenChance: 0.2,
-  knifeChance: 0.3,
-  pumpkinChance: 0.16,
-  hayChance: 0.22,
-  cornChance: 0.55,
-  goldenChance: 0.08,
+};
+
+// A corn streak: consecutive corn without taking a hit. Every 5th corn in
+// the streak pays a bonus, so grabbing corn in a row is worth the risk.
+export const COMBO = {
+  every: 5,
+  bonus: 25,
+  window: 2.5,
 };
 
 export const SCREEN_TITLE = 'title';

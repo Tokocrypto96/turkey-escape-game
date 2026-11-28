@@ -329,6 +329,18 @@ function drawBackground(ctx, stage, time, distance) {
   drawCloud(ctx, 180 - drift * 0.4, 70, 1, 'rgba(255,250,240,0.9)');
   drawCloud(ctx, 620 - drift * 0.4, 110, 0.8, 'rgba(255,250,240,0.75)');
   drawCloud(ctx, 1050 - drift * 0.4, 56, 1.1, 'rgba(255,250,240,0.85)');
+  // Autumn leaves tumble past — a little motion even on a quiet stretch.
+  const leafColors = ['#d35400', '#e08a3c', '#c96a2e', '#e8b34b'];
+  for (let i = 0; i < 8; i += 1) {
+    const lx = ((i * 173 + distance * 2.2 + time * 14) % 1080) - 60;
+    const ly = ((i * 97 + time * 30) % 430) + 10;
+    ctx.save();
+    ctx.translate(lx, ly);
+    ctx.rotate(Math.sin(time * 2 + i * 1.7) * 0.9);
+    ctx.fillStyle = leafColors[i % leafColors.length];
+    ellipse(ctx, 0, 0, 6, 3);
+    ctx.restore();
+  }
   // Distant hills.
   ctx.fillStyle = '#b07a3e';
   ctx.beginPath();
@@ -408,12 +420,17 @@ function drawHud(ctx, s, muted) {
   ctx.font = 'bold 20px Georgia, serif';
   ctx.textAlign = 'left';
   ctx.fillText(`SCORE ${Math.floor(s.score)}`, 26, 36);
+  if (s.streak >= 3) {
+    ctx.fillStyle = '#ffd76e';
+    ctx.font = 'bold 15px Georgia, serif';
+    ctx.fillText(`CORN STREAK x${s.streak}`, 200, 36);
+  }
   ctx.font = '16px Georgia, serif';
   ctx.fillStyle = '#ffd76e';
   ctx.fillText(`DISTANCE ${Math.floor(s.distance)} m / 1300 m`, 26, 58);
-  // Lives as hearts.
+  // Lives as hearts — kept clear of the corn-streak label beside the score.
   for (let i = 0; i < 3; i += 1) {
-    const hx = 330 + i * 30;
+    const hx = 440 + i * 30;
     ctx.fillStyle = i < s.lives ? '#ff5a4e' : 'rgba(255,255,255,0.25)';
     ctx.beginPath();
     ctx.moveTo(hx, 30);
@@ -592,7 +609,7 @@ export function drawEnd(ctx, s, mouse) {
   ctx.fillStyle = '#fff';
   ctx.font = '18px Georgia, serif';
   ctx.fillText(
-    `Corn ${s.stats.corn}   •   Jumps ${s.stats.jumps}   •   Hides ${s.stats.hides}   •   Dashes ${s.stats.dashes}   •   Near misses ${s.stats.nearMisses}`,
+    `Corn ${s.stats.corn}   •   Jumps ${s.stats.jumps}   •   Hides ${s.stats.hides}   •   Dashes ${s.stats.dashes}   •   Near misses ${s.stats.nearMisses}   •   Combos ${s.stats.combos}`,
     VIEW.width / 2, 286,
   );
   if (s.score >= s.best && Math.floor(s.score) > 0 && Math.floor(s.score) >= Math.floor(s.best)) {
@@ -645,6 +662,19 @@ export function drawWorld(ctx, world, time, muted) {
       ellipse(ctx, s.turkey.x + 18, hay.y + 2, 6, 10);
     }
   }
+  // Dash speed lines: three white streaks trailing the turkey mid-dash.
+  if (s.turkey.dashTime > 0) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 3; i += 1) {
+      const ly = s.turkey.y + 10 + i * 14;
+      ctx.beginPath();
+      ctx.moveTo(s.turkey.x - 8, ly);
+      ctx.lineTo(s.turkey.x - 44 - i * 10, ly);
+      ctx.stroke();
+    }
+  }
   for (const o of s.obstacles) {
     if (o.kind === 'fence') drawFence(ctx, o);
     else if (o.kind === 'oven') drawOven(ctx, o, time);
@@ -676,6 +706,7 @@ export function drawWorld(ctx, world, time, muted) {
     score: s.score,
     distance: s.distance,
     lives: s.lives,
+    streak: s.cornStreak,
     stageName: stage.name,
     turkey: s.turkey,
     farmer: s.farmer,

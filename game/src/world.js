@@ -1,7 +1,7 @@
 // Gobble Dash — the rules. One world object owns the turkey, the farmer,
 // every obstacle and pickup, the three stages and the win/lose conditions.
 // render.js only draws what this file reports; main.js only feeds it input.
-import { FARMER, GRAVITY, GROUND_Y, SPAWN, STAGES, STEP, TURKEY, VIEW, WORLD } from './config.js';
+import { COMBO, FARMER, GRAVITY, GROUND_Y, SPAWN, STAGES, STAGE_SPAWNS, STEP, TURKEY, VIEW, WORLD } from './config.js';
 import { makeRng } from './random.js';
 
 export const EVENT_HURT = 'hurt';
@@ -14,6 +14,8 @@ export const EVENT_ESCAPED = 'escaped';
 export const EVENT_JUMP = 'jump';
 export const EVENT_DASH = 'dash';
 export const EVENT_STAGE = 'stage';
+export const EVENT_NEARMISS = 'nearmiss';
+export const EVENT_COMBO = 'combo';
 
 function overlaps(a, b) {
   return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
@@ -55,7 +57,10 @@ export function makeWorld(seed) {
       events: [],
       over: false,
       won: false,
-      stats: { corn: 0, jumps: 0, hides: 0, dashes: 0, nearMisses: 0 },
+      stats: { corn: 0, jumps: 0, hides: 0, dashes: 0, nearMisses: 0, combos: 0 },
+      jumpBuffer: 0,
+      cornStreak: 0,
+      cornTimer: 0,
     };
   }
 
@@ -87,34 +92,36 @@ export function makeWorld(seed) {
   function spawnPattern() {
     const x = state.spawnCursor;
     const d = difficulty();
+    const table = STAGE_SPAWNS[state.stageIndex] || STAGE_SPAWNS[0];
     const roll = rng.next();
     const gap = rng.range(SPAWN.gapMin, SPAWN.gapMax) * (1 - d * 0.25);
     state.spawnCursor = x + gap;
-    if (roll < SPAWN.fenceChance) {
+    if (roll < table.fence) {
       state.obstacles.push({ kind: 'fence', x, y: GROUND_Y - 64, width: 30, height: 64, passed: false });
-    } else if (roll < SPAWN.fenceChance + SPAWN.ovenChance) {
+    } else if (roll < table.fence + table.oven) {
       state.obstacles.push({ kind: 'oven', x, y: GROUND_Y - 88, width: 92, height: 88, passed: false, flame: rng.next() * 6 });
     }
-    if (roll >= SPAWN.fenceChance + SPAWN.ovenChance && roll < SPAWN.fenceChance + SPAWN.ovenChance + SPAWN.knifeChance) {
+    if (roll >= table.fence + table.oven && roll < table.fence + table.oven + table.knife) {
       state.obstacles.push({
         kind: 'knife', x, y: 0, width: 26, height: 120, passed: false,
-        pivotY: 64, arm: 118, angle: rng.range(-0.5, 0.5), swingSpeed: rng.range(1.6, 2.4) + d,
+        pivotY: 64, arm: 118, angle: rng.range(-0.5, 0.5),
+        swingSpeed: rng.range(1.6, 2.4) + d + table.knifeSpeed,
         swingPhase: rng.range(0, Math.PI * 2),
       });
     }
-    if (rng.chance(SPAWN.hayChance)) {
+    if (rng.chance(table.hay)) {
       state.obstacles.push({ kind: 'hay', x: x + rng.range(120, 220), y: GROUND_Y - 58, width: 74, height: 58, passed: false });
     }
-    if (rng.chance(SPAWN.pumpkinChance)) {
+    if (rng.chance(table.pumpkin)) {
       state.obstacles.push({ kind: 'pumpkin', x: x + rng.range(60, 160), y: GROUND_Y - 44, width: 46, height: 44, passed: false, roll: 0 });
     }
-    if (rng.chance(SPAWN.cornChance)) {
+    if (rng.chance(table.corn)) {
       const cy = rng.chance(0.5) ? GROUND_Y - 150 : GROUND_Y - 90;
       for (let i = 0; i < 3; i += 1) {
         state.pickups.push({ kind: 'corn', x: x + 40 + i * 44, y: cy - Math.sin((i / 2) * Math.PI) * 26, width: 26, height: 30, taken: false, bob: rng.next() * 6 });
       }
     }
-    if (rng.chance(SPAWN.goldenChance)) {
+    if (rng.chance(table.golden)) {
       state.pickups.push({ kind: 'golden', x: x + rng.range(0, 200), y: GROUND_Y - 210, width: 30, height: 34, taken: false, bob: 0 });
     }
   }
@@ -125,6 +132,8 @@ export function makeWorld(seed) {
     state.lives -= 1;
     t.invincible = WORLD.hurtInvincible;
     t.hurtFlash = 0.5;
+    state.cornStreak = 0;
+    state.cornTimer = 0;
     t.x = Math.max(70, t.x - 46);
     state.farmer.x += 52;
     state.shake = 0.45;
@@ -156,6 +165,10 @@ export function makeWorld(seed) {
     if (state.alertTimer > 0) state.alertTimer -= dt;
     if (state.bannerTimer > 0) state.bannerTimer -= dt;
     if (f.angry > 0) f.angry -= dt;
+    if (state.cornTimer > 0) {
+      state.cornTimer -= dt;
+      if (state.cornTimer <= 0) state.cornStreak = 0;
+    }
 
     const speed = scrollSpeed();
     const running = !t.hidden;
@@ -165,7 +178,12 @@ export function makeWorld(seed) {
     if (input.right) { t.x += TURKEY.runSpeed * 0.8 * dt; t.facing = 1; }
     t.x = Math.max(56, Math.min(VIEW.width - 380, t.x));
 
-    if (input.jumpPressed && t.onGround && !t.hidden) {
+    // Jump buffer: a jump pressed just before landing still fires when the
+    // turkey touches down, so a well-timed tap is never eaten by the frame.
+    if (input.jumpPressed) state.jumpBuffer = 0.12;
+    else if (state.jumpBuffer > 0) state.jumpBuffer -= dt;
+    if (state.jumpBuffer > 0 && t.onGround && !t.hidden) {
+      state.jumpBuffer = 0;
       t.vy = -TURKEY.jumpSpeed;
       t.onGround = false;
       state.stats.jumps += 1;
@@ -319,6 +337,9 @@ export function makeWorld(seed) {
           o.nearMissed = true;
           state.stats.nearMisses += 1;
           state.score += 15;
+          state.shake = Math.max(state.shake, 0.12);
+          burst(tipX, tipY, '#ffd76e', 8, 180);
+          state.events.push(EVENT_NEARMISS);
           addText(tipX - 20, tipY - 30, 'CLOSE! +15', '#ffd76e');
         }
         if (dx * dx + dy * dy > 130 * 130) o.nearMissed = false;
@@ -354,6 +375,18 @@ export function makeWorld(seed) {
       if (!p.taken && !t.hidden && overlaps(t, p)) {
         p.taken = true;
         state.stats.corn += 1;
+        // Corn streak: grab corn in a row without getting hurt and every
+        // 5th one pays a combo bonus. A hit resets the streak.
+        if (state.cornTimer > 0) state.cornStreak += 1;
+        else state.cornStreak = 1;
+        state.cornTimer = COMBO.window;
+        if (state.cornStreak % COMBO.every === 0) {
+          state.stats.combos += 1;
+          state.score += COMBO.bonus;
+          state.events.push(EVENT_COMBO);
+          addText(p.x - 10, p.y - 30, `COMBO x${state.cornStreak}! +${COMBO.bonus}`, '#ffd76e');
+          burst(p.x + 15, p.y + 17, '#ffd76e', 10, 200);
+        }
         if (p.kind === 'golden') {
           state.score += WORLD.goldenScore;
           state.events.push(EVENT_GOLDEN);
